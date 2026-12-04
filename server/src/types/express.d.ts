@@ -3,7 +3,7 @@ export {};
 declare global {
   namespace Express {
     interface Request {
-      user?: { userId: number; role: "USER" | "ADMIN" };
+      user?: { userId: number; role: "USER" | "ADMIN" },
     }
   }
 }
