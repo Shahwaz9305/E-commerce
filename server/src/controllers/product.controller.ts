@@ -12,6 +12,22 @@ const productSchema = z.object({
   categoryId: z.number().int().positive("Category ID must be a positive integer"),
 });
 
+const listQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(50).default(12),
+    search: z.string().trim().min(1).optional(),
+    categoryId: z.coerce.number().int().positive().optional(),
+    minPrice: z.coerce.number().int().min(0).optional(),
+    maxPrice: z.coerce.number().int().min(0).optional(),
+    sort: z.enum(["price_asc", "price_desc", "newest"]).default("newest"),
+  })
+  .refine(
+    (q) => q.minPrice === undefined || q.maxPrice === undefined || q.minPrice <= q.maxPrice,
+    { message: "minPrice cannot be greater than maxPrice", path: ["minPrice"] }
+  );
+
+
 function parseId(raw: string | string[] | undefined): number | null {
   const id = Number(raw);
   return Number.isInteger(id) && id > 0 ? id : null;
@@ -129,6 +145,56 @@ export async function deleteProduct(req: Request, res: Response) {
       return res.status(404).json({ message: "Product not found" });
     }
     console.error("Delete product error:", error);
+    return res.status(500).json({ message: "Something went wrong" });
+  }
+}
+
+
+export async function listProducts(req: Request, res: Response) {
+  try {
+    const result = listQuerySchema.safeParse(req.query);
+    if (!result.success) {
+      return res.status(400).json({
+        message: "Invalid query parameters",
+        errors: z.flattenError(result.error).fieldErrors,
+      });
+    }
+    const { page, limit, search, categoryId, minPrice, maxPrice, sort } = result.data;
+
+    // Build the filter only from what the client actually sent
+    const where: Prisma.ProductWhereInput = {};
+    if (search) where.name = { contains: search, mode: "insensitive" };
+    if (categoryId !== undefined) where.categoryId = categoryId;
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      where.price = { gte: minPrice, lte: maxPrice };
+    }
+
+    const orderByMap: Record<typeof sort, Prisma.ProductOrderByWithRelationInput> = {
+      price_asc: { price: "asc" },
+      price_desc: { price: "desc" },
+      newest: { createdAt: "desc" },
+    };
+
+    const [items, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        orderBy: [orderByMap[sort], { id: "desc" }], // id breaks ties
+        skip: (page - 1) * limit,
+        take: limit,
+        include: { category: true },
+      }),
+      prisma.product.count({ where }),
+    ]);
+
+    return res.status(200).json({
+      items,
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    });
+  } catch (error) {
+    console.error("List products error:", error);
     return res.status(500).json({ message: "Something went wrong" });
   }
 }
