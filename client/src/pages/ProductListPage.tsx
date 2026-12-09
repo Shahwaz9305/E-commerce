@@ -1,15 +1,27 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { api, getErrorMessage } from "../api/http";
-import type { Category, ProductList } from "../types";
+import { useAppDispatch, useAppSelector } from "../app/hooks";
+import { addToCart, clearCartError } from "../features/cart/cartSlice";
+import type { Category, Product, ProductList } from "../types";
 import ProductCard from "../components/ProductCard";
 import Pagination from "../components/Pagination";
 
 const PAGE_SIZE = 12;
 
 export default function ProductListPage() {
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
+
+  const user = useAppSelector((state) => state.auth.user);
+  const {
+    items: cartItems,
+    pendingIds,
+    error: cartError,
+  } = useAppSelector((state) => state.cart);
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [data, setData] = useState<ProductList | null>(null);
@@ -24,6 +36,15 @@ export default function ProductListPage() {
 
   // The text box is local state, so typing is instant; the URL updates after a pause
   const [searchInput, setSearchInput] = useState(search);
+
+  function handleAdd(product: Product) {
+    if (!user) {
+      // Send guests to log in, and bring them back here afterwards
+      navigate("/login", { state: { from: location } });
+      return;
+    }
+    dispatch(addToCart({ productId: product.id }));
+  }
 
   function updateParams(changes: Record<string, string | null>) {
     setParams((prev) => {
@@ -107,6 +128,19 @@ export default function ProductListPage() {
         {data ? `${data.total} product${data.total === 1 ? "" : "s"}` : "\u00A0"}
       </p>
 
+      {/* Cart errors, such as "Only 5 in stock" */}
+      {cartError && (
+        <div
+          role="alert"
+          className="mb-5 flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+        >
+          <span>{cartError}</span>
+          <button className="font-medium underline" onClick={() => dispatch(clearCartError())}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Filters */}
       <div className="mb-7 grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
         <input
@@ -134,7 +168,9 @@ export default function ProductListPage() {
           className="input"
           aria-label="Sort"
           value={sort}
-          onChange={(e) => updateParams({ sort: e.target.value === "newest" ? null : e.target.value })}
+          onChange={(e) =>
+            updateParams({ sort: e.target.value === "newest" ? null : e.target.value })
+          }
         >
           <option value="newest">Newest</option>
           <option value="price_asc">Price: low to high</option>
@@ -146,7 +182,10 @@ export default function ProductListPage() {
       {error ? (
         <div className="card p-8 text-center">
           <p className="mb-4 text-red-700">{error}</p>
-          <button className="btn-outline" onClick={() => setParams((p) => new URLSearchParams(p))}>
+          <button
+            className="btn-outline"
+            onClick={() => setParams((p) => new URLSearchParams(p))}
+          >
             Try again
           </button>
         </div>
@@ -175,7 +214,15 @@ export default function ProductListPage() {
               }`}
             >
               {data.items.map((product) => (
-                <ProductCard key={product.id} product={product} />
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  quantityInCart={
+                    cartItems.find((item) => item.productId === product.id)?.quantity ?? 0
+                  }
+                  busy={pendingIds.includes(product.id)}
+                  onAdd={handleAdd}
+                />
               ))}
             </div>
             <Pagination

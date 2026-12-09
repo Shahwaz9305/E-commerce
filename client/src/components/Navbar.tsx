@@ -5,6 +5,7 @@ import { logout } from "../features/auth/authSlice";
 export default function Navbar() {
   const dispatch = useAppDispatch();
   const { user, status } = useAppSelector((state) => state.auth);
+  const itemCount = useAppSelector((state) => state.cart.itemCount);
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `text-sm hover:underline ${isActive ? "font-semibold" : ""}`;
@@ -24,8 +25,13 @@ export default function Navbar() {
           {status === "ready" &&
             (user ? (
               <>
-                <NavLink to="/cart" className={linkClass}>
+                <NavLink to="/cart" className={linkClass} aria-label={`Cart, ${itemCount} items`}>
                   Cart
+                  {itemCount > 0 && (
+                    <span className="ml-1.5 rounded-full bg-brand px-2 py-0.5 text-xs font-medium text-white">
+                      {itemCount}
+                    </span>
+                  )}
                 </NavLink>
                 {user.role === "ADMIN" && (
                   <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">

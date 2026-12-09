@@ -29,3 +29,19 @@ export interface ProductList {
   total: number;
   totalPages: number;
 }
+
+export interface CartItem{
+  productId:number;
+  name: string;
+  imageUrl: string | null;
+  price:number;
+  quantity:number;
+  lineTotal:number; // paise, computed by the server
+  inStock:boolean;  // false if stock fell below this quantity
+}
+
+export interface Cart{
+  items: CartItem[];
+  itemCount:number;
+  subtotal:number; // paise
+}

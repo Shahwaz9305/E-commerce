@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Route, Routes } from "react-router-dom";
-import { useAppDispatch } from "./app/hooks";
+import { useAppDispatch, useAppSelector } from "./app/hooks";
+import { fetchCart } from "./features/cart/cartSlice";
 import { fetchMe } from "./features/auth/authSlice";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -9,12 +10,19 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import CartPage from "./pages/CartPage";
 
+
 export default function App() {
   const dispatch = useAppDispatch();
 
   useEffect(() => {
     dispatch(fetchMe());
   }, [dispatch]);
+
+  const userId = useAppSelector((state) => state.auth.user?.id);
+
+  useEffect(() => {
+  if (userId) dispatch(fetchCart());
+}, [dispatch, userId]);
 
   return (
     <div className="min-h-screen">

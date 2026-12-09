@@ -1,16 +1,21 @@
-import { formatPrice } from "../lib/format";
+import { formatPrice, tintFor } from "../lib/format";
 import type { Product } from "../types";
-
-// Soft tints for products without an image, picked by id so each card keeps its color
-const tints = ["#E7E1D3", "#D9E4DD", "#E8D9D2", "#DCDFE8"];
 
 interface Props {
   product: Product;
+  quantityInCart?: number;
+  busy?: boolean;
   onAdd?: (product: Product) => void;
 }
 
-export default function ProductCard({ product, onAdd }: Props) {
+export default function ProductCard({ product, quantityInCart = 0, busy = false, onAdd }: Props) {
   const soldOut = product.stock === 0;
+  const atLimit = quantityInCart >= product.stock; // nothing more can be added
+
+  let note = "";
+  if (soldOut) note = "Out of stock";
+  else if (quantityInCart > 0) note = `${quantityInCart} in your cart`;
+  else if (product.stock <= 5) note = `Only ${product.stock} left`;
 
   return (
     <article className="card flex flex-col overflow-hidden">
@@ -24,7 +29,7 @@ export default function ProductCard({ product, onAdd }: Props) {
       ) : (
         <div
           className="h-44 w-full"
-          style={{ background: tints[product.id % tints.length] }}
+          style={{ background: tintFor(product.id) }}
           aria-hidden="true"
         />
       )}
@@ -34,16 +39,14 @@ export default function ProductCard({ product, onAdd }: Props) {
         <h2 className="text-base font-semibold">{product.name}</h2>
         <p className="text-lg">{formatPrice(product.price)}</p>
 
-        <p className="min-h-5 text-xs text-muted">
-          {soldOut ? "Out of stock" : product.stock <= 5 ? `Only ${product.stock} left` : ""}
-        </p>
+        <p className="min-h-5 text-xs text-muted">{note}</p>
 
         <button
           className="btn-primary mt-auto w-full"
-          disabled={soldOut}
+          disabled={soldOut || atLimit || busy}
           onClick={() => onAdd?.(product)}
         >
-          Add to cart
+          {busy ? "Adding..." : atLimit && !soldOut ? "Max in cart" : "Add to cart"}
         </button>
       </div>
     </article>
